@@ -10,5 +10,9 @@ void Vofa_FireWater(const char *format, ...);
 void Vofa_FireWater2(const char *format, ...);
 void Vofa_JustFloat(float *_data, uint8_t _num);
 
+/* 新增：DMA 非阻塞发送 */
+uint8_t Vofa_FireWater_DMA(const char *format, ...);
+uint8_t Vofa_IsBusy(void);
+void Vofa_TxCpltCallback(UART_HandleTypeDef *huart);
 	
 #endif

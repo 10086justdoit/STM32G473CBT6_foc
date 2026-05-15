@@ -39,9 +39,10 @@ stm32g473cbt6\main.o: ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_tim_ex.h
 stm32g473cbt6\main.o: ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_uart.h
 stm32g473cbt6\main.o: ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_uart_ex.h
 stm32g473cbt6\main.o: ../Core/Inc/adc.h
+stm32g473cbt6\main.o: ../Core/Inc/dma.h
 stm32g473cbt6\main.o: ../Core/Inc/fdcan.h
 stm32g473cbt6\main.o: ../Core/Inc/spi.h
 stm32g473cbt6\main.o: ../Core/Inc/tim.h
 stm32g473cbt6\main.o: ../Core/Inc/usart.h
 stm32g473cbt6\main.o: ../Core/Inc/gpio.h
-stm32g473cbt6\main.o: ..\User\app_main.h
+stm32g473cbt6\main.o: ../User/app_main.h

@@ -1,12 +1,2 @@
-*** Using Compiler 'V5.06 update 7 (build 960)', folder: 'D:\keil\road\ARM\Version5.06\Bin'
-Build target 'STM32G473CBT6'
-compiling callbacks.c...
-compiling app_main.c...
-linking...
-STM32G473CBT6\STM32G473CBT6.axf: Error: L6200E: Symbol AD_JCon_Data multiply defined (by foc_baremetal.o and callbacks.o).
-Not enough information to list image symbols.
-Not enough information to list load addresses in the image map.
-Finished: 2 information, 0 warning and 1 error messages.
-"STM32G473CBT6\STM32G473CBT6.axf" - 1 Error(s), 0 Warning(s).
-Target not created.
-Build Time Elapsed:  00:00:03
+Load "STM32G473CBT6\\STM32G473CBT6.axf" 
+Erase Done.Programming Done.Verify OK.Flash Load finished at 17:15:53

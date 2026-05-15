@@ -40,7 +40,7 @@ stm32g473cbt6\uart_proc.o: ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_tim
 stm32g473cbt6\uart_proc.o: ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_uart.h
 stm32g473cbt6\uart_proc.o: ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_uart_ex.h
 stm32g473cbt6\uart_proc.o: ../Core/Inc/usart.h
-stm32g473cbt6\uart_proc.o: ..\BSP\VOFA.h
+stm32g473cbt6\uart_proc.o: ../BSP/VOFA.h
 stm32g473cbt6\uart_proc.o: D:\keil\road\ARM\Version5.06\Bin\..\include\stdio.h
 stm32g473cbt6\uart_proc.o: D:\keil\road\ARM\Version5.06\Bin\..\include\string.h
 stm32g473cbt6\uart_proc.o: D:\keil\road\ARM\Version5.06\Bin\..\include\stdarg.h

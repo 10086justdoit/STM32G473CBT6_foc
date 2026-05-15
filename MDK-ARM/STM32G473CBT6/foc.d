@@ -43,10 +43,10 @@ stm32g473cbt6\foc.o: ../Core/Inc/tim.h
 stm32g473cbt6\foc.o: ..\BSP\AS5048A.h
 stm32g473cbt6\foc.o: ../Core/Inc/spi.h
 stm32g473cbt6\foc.o: ..\BSP\Delay.h
-stm32g473cbt6\foc.o: ..\DSP\Include\arm_math.h
+stm32g473cbt6\foc.o: ../DSP/Include/arm_math.h
 stm32g473cbt6\foc.o: D:\keil\road\ARM\Version5.06\Bin\..\include\string.h
 stm32g473cbt6\foc.o: D:\keil\road\ARM\Version5.06\Bin\..\include\math.h
 stm32g473cbt6\foc.o: D:\keil\road\ARM\Version5.06\Bin\..\include\float.h
 stm32g473cbt6\foc.o: D:\keil\road\ARM\Version5.06\Bin\..\include\limits.h
-stm32g473cbt6\foc.o: ..\DSP\Include\arm_const_structs.h
-stm32g473cbt6\foc.o: ..\DSP\Include\arm_common_tables.h
+stm32g473cbt6\foc.o: ../DSP/Include/arm_const_structs.h
+stm32g473cbt6\foc.o: ../DSP/Include/arm_common_tables.h

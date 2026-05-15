@@ -73,3 +73,99 @@ void Vofa_JustFloat(float *_data, uint8_t _num)
 
 }
 
+
+
+/* ========================= VOFA DMA 非阻塞发送 ========================= */
+
+/*
+ * 注意：
+ * DMA 发送不能使用局部数组。
+ *
+ * 错误写法：
+ *   uint8_t txBuffer[100];
+ *   HAL_UART_Transmit_DMA(&huart1, txBuffer, n);
+ *
+ * 因为 DMA 还没发完，函数已经返回，局部数组可能失效。
+ *
+ * 所以这里必须使用 static 全局缓冲区。
+ */
+
+static uint8_t vofa_dma_tx_buffer[128];
+static volatile uint8_t vofa_dma_busy = 0;
+
+/*
+ * 查询 VOFA DMA 是否正在发送。
+ */
+uint8_t Vofa_IsBusy(void)
+{
+    return vofa_dma_busy;
+}
+
+/*
+ * FireWater DMA 非阻塞发送。
+ *
+ * 返回值：
+ *   1：本帧已经启动 DMA 发送
+ *   0：上一帧还没发完，本帧丢弃
+ */
+uint8_t Vofa_FireWater_DMA(const char *format, ...)
+{
+    uint32_t n;
+    va_list args;
+
+    /*
+     * 如果上一帧还没有发完，直接丢弃当前帧。
+     * 这样不会阻塞 FOC 主循环。
+     */
+    if (vofa_dma_busy)
+    {
+        return 0;
+    }
+
+    va_start(args, format);
+    n = vsnprintf((char *)vofa_dma_tx_buffer,
+                  sizeof(vofa_dma_tx_buffer) - 2,
+                  format,
+                  args);
+    va_end(args);
+
+    if (n <= 0)
+    {
+        return 0;
+    }
+
+    if (n >= sizeof(vofa_dma_tx_buffer) - 2)
+    {
+        n = sizeof(vofa_dma_tx_buffer) - 2;
+    }
+
+    vofa_dma_tx_buffer[n++] = '\r';
+    vofa_dma_tx_buffer[n++] = '\n';
+
+    vofa_dma_busy = 1;
+
+    if (HAL_UART_Transmit_DMA(&huart1, vofa_dma_tx_buffer, n) != HAL_OK)
+    {
+        vofa_dma_busy = 0;
+        return 0;
+    }
+
+    return 1;
+}
+
+/*
+ * UART DMA 发送完成回调入口。
+ *
+ * 这个函数不要直接被 HAL 调用。
+ * HAL 调用的是 HAL_UART_TxCpltCallback()。
+ * 你在 callbacks.c 里调用这个函数即可。
+ */
+void Vofa_TxCpltCallback(UART_HandleTypeDef *huart)
+{
+    if (huart->Instance == USART1)
+    {
+        vofa_dma_busy = 0;
+    }
+}
+
+

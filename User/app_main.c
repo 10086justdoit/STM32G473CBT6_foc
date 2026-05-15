@@ -13,22 +13,43 @@
 #include "FOC.h"
 #include "INA240.h"
 
+/* ========================= 外部调度变量 ========================= */
+
+extern volatile uint8_t g_foc_flag;
+extern volatile uint32_t g_foc_lost_count;
+
 /* ========================= 测试参数 ========================= */
 
 #define APP_ADC_REF_VOLTAGE      3.3f
 #define APP_ADC_MAX_VALUE        4096.0f
-#define APP_VOFA_PERIOD_MS       20U
+
+/*
+ * VOFA 输出周期。
+ *
+ * 当前使用 DMA 非阻塞发送，但也不要太频繁。
+ * 1000ms 输出一次，方便观察 lost_delta。
+ */
+#define APP_VOFA_PERIOD_MS       1000U
 
 /* ========================= 测试变量 ========================= */
 
 static float adc_va = 0.0f;
 static float adc_vb = 0.0f;
 
-static uint32_t last_vofa_time = 0;
+static uint32_t foc_run_count = 0;
+static uint32_t last_foc_run_count = 0;
+static uint32_t foc_run_freq = 0;
+
+static uint32_t last_lost_count = 0;
+static uint32_t lost_delta = 0;
+
+static uint32_t last_freq_tick = 0;
+static uint32_t last_vofa_tick = 0;
 
 /* ========================= 内部函数声明 ========================= */
 
 static void App_ADC_Start(void);
+static void App_Tim6_Test_RunOneCycle(void);
 static void App_Current_Update(void);
 
 /* ========================= App_Init ========================= */
@@ -36,71 +57,75 @@ static void App_Current_Update(void);
 void App_Init(void)
 {
     /*
-     * 当前阶段只测试：
-     *   1. TIM1_CH4 触发 ADC 注入采样
-     *   2. ADC1 采集 INA240 A/B 两相输出
-     *   3. INA240_Init() 做零漂校准
-     *   4. VOFA 显示 ADC、电压、offset、电流
+     * 当前阶段测试：
+     *   1. TIM6 20kHz 裸机调度
+     *   2. g_foc_flag 标志位机制
+     *   3. g_foc_lost_count 丢周期检测
+     *   4. ADC + INA240 采样
+     *   5. VOFA DMA 非阻塞输出
      *
-     * 不启动：
-     *   TIM6
+     * 当前不做：
      *   电流环
      *   速度环
      *   位置环
+     *   alignSensor()
      */
 
 #ifdef DRV_EN_GPIO_Port
     /*
-     * 先关闭驱动，保证零漂校准安全。
-     * 如果你的 PB15 是高电平使能，这里就是关闭。
+     * 调度测试阶段先关闭驱动，保证安全。
      */
     HAL_GPIO_WritePin(DRV_EN_GPIO_Port, DRV_EN_Pin, GPIO_PIN_RESET);
 #endif
 
     AS5048A_Init();
-    Cal_Cycles_Init();// 初始化角度计算相关变量
+    Cal_Cycles_Init();
 
     /*
-     * 必须先启动 ADC 注入采样。
-     * 因为 INA240_Init() 里面的 ADC_Zero_Drift()
-     * 要读取 AD_JCon_Data[0] 和 AD_JCon_Data[1]。
+     * 启动 TIM1_CH4 + ADC 注入组。
      */
     App_ADC_Start();
 
-    /*
-     * 等待 ADC 回调更新几次 AD_JCon_Data[]。
-     */
     HAL_Delay(100);
 
     /*
-     * 使用你上传的 INA240_Init()。
+     * INA240 零漂校准。
      *
-     * 它内部会：
-     *   1. PB15 拉低，关闭驱动
-     *   2. 计算 Gain_A / Gain_B / Gain_C
-     *   3. ADC_Zero_Drift() 做零漂
-     *   4. PB15 拉高，打开驱动
+     * 注意：
+     * INA240_Init() 内部会读取 AD_JCon_Data[0/1]，
+     * 所以前面必须先启动 ADC 注入采样。
      */
     INA240_Init();
 
 #ifdef DRV_EN_GPIO_Port
     /*
-     * 当前只是采样测试，不需要真的驱动电机。
-     * 因为 INA240_Init() 结尾会打开 PB15，
-     * 所以这里再关一次，保证安全。
+     * 你的 INA240_Init() 结尾会打开驱动。
+     * 当前只是采样和调度测试，所以这里再次关闭驱动。
      */
     HAL_GPIO_WritePin(DRV_EN_GPIO_Port, DRV_EN_Pin, GPIO_PIN_RESET);
 #endif
 
-    Vofa_FireWater("%.3f,%.3f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f",
-                   0.0f,
-                   0.0f,
-                   0.0f,
-                   0.0f,
-                   offset_ia,
-                   offset_ib,
-                   0.0f,
-                   0.0f);
+    g_foc_flag = 0;
+    g_foc_lost_count = 0;
+
+    foc_run_count = 0;
+    last_foc_run_count = 0;
+    foc_run_freq = 0;
+
+    last_lost_count = 0;
+    lost_delta = 0;
+
+    last_freq_tick = HAL_GetTick();
+    last_vofa_tick = HAL_GetTick();
+
+    /*
+     * 启动时先发一帧 0，确认 VOFA DMA 输出正常。
+    //  */
+    // Vofa_FireWater_DMA("%.3f,%.3f,%.6f,%.6f",
+    //                    0.0f,
+    //                    0.0f,
+    //                    current_a,
+    //                    current_b);
 }
 
 /* ========================= App_Start ========================= */
@@ -108,91 +133,147 @@ void App_Init(void)
 void App_Start(void)
 {
     /*
-     * 当前阶段不启动 TIM6。
-     * ADC 由 TIM1_CH4 自动触发。
+     * 从这里开始，TIM6 每 50us 进一次中断。
      */
+    g_foc_flag = 0;
+    g_foc_lost_count = 0;
+
+    HAL_TIM_Base_Start_IT(&htim6);
 }
 
 /* ========================= App_Loop ========================= */
 
 void App_Loop(void)
 {
-    if (HAL_GetTick() - last_vofa_time >= APP_VOFA_PERIOD_MS)
+    uint8_t run_task = 0;
+
+    /*
+     * 只用极短临界区读写 g_foc_flag。
+     *
+     * 注意：
+     * 不要在 __disable_irq() 和 __enable_irq() 中间做耗时操作。
+     */
+    __disable_irq();
+
+    if (g_foc_flag)
     {
-        last_vofa_time = HAL_GetTick();
+        g_foc_flag = 0;
+        run_task = 1;
+    }
 
-        App_Current_Update();
+    __enable_irq();
 
-        /*
-         * VOFA 8 通道：
-         *
-         * CH1: AD_JCon_Data[0]  A 相 ADC 原始值
-         * CH2: AD_JCon_Data[1]  B 相 ADC 原始值
-         * CH3: adc_va          A 相 INA240 输出电压
-         * CH4: adc_vb          B 相 INA240 输出电压
-         * CH5: offset_ia       A 相零漂电压
-         * CH6: offset_ib       B 相零漂电压
-         * CH7: current_a       A 相电流
-         * CH8: current_b       B 相电流
-         */
-        Vofa_FireWater("%.3f,%.3f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f",
-                       (float)AD_JCon_Data[0],
-                       (float)AD_JCon_Data[1],
-                       adc_va,
-                       adc_vb,
-                       offset_ia,
-                       offset_ib,
-                       current_a,
-                       current_b);
+    /*
+     * 主循环优先执行 20kHz 任务。
+     */
+    if (run_task)
+    {
+        App_Tim6_Test_RunOneCycle();
+    }
+
+    /*
+     * 每 1 秒统计一次实际执行频率。
+     * 理论上应该接近 20000。
+     */
+    if (HAL_GetTick() - last_freq_tick >= 1000U)
+    {
+        last_freq_tick += 1000U;
+
+        foc_run_freq = foc_run_count - last_foc_run_count;
+        last_foc_run_count = foc_run_count;
+    }
+
+    /*
+     * 低频 VOFA 输出。
+     *
+     * 输出通道：
+     * CH1: foc_run_freq，实际调度频率
+     * CH2: lost_delta，每个输出周期新增丢周期数
+     * CH3: current_a，A 相电流
+     * CH4: current_b，B 相电流
+     */
+    if (HAL_GetTick() - last_vofa_tick >= APP_VOFA_PERIOD_MS)
+    {
+        last_vofa_tick = HAL_GetTick();
+
+        lost_delta = g_foc_lost_count - last_lost_count;
+        last_lost_count = g_foc_lost_count;
+
+        Vofa_FireWater_DMA("%.3f,%.3f,%.6f,%.6f",
+                           (float)foc_run_freq,
+                           (float)lost_delta,
+                           current_a,
+                           current_b);
     }
 }
 
-/* ========================= 启动 TIM1_CH4 + ADC 注入采样 ========================= */
+/* ========================= 启动 TIM1_CH4 + ADC 注入组 ========================= */
 
 static void App_ADC_Start(void)
 {
     /*
-     * TIM1_CH4 是 ADC 注入组触发点。
-     * CH4 不需要接到外部引脚。
+     * TIM1_CH4 作为 ADC 注入组触发点。
+     * CH4 不需要外部引脚输出。
      *
      * 如果 TIM1 ARR = 4249，
-     * 那么 2125 大约是 PWM 中点。
+     * 2125 大约在 PWM 周期中点。
      */
     __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_4, 2125);
     HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_4);
 
     /*
      * ADC 自校准。
-     * 校准应该在 ADC 正式启动前执行。
      */
     HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED);
     HAL_Delay(10);
 
     /*
      * 启动 ADC 注入组中断模式。
-     * 之后 TIM1_CH4 触发一次，ADC 就转换一次注入组。
+     * TIM1_CH4 触发后，ADC 转换完成进入回调。
      */
     HAL_ADCEx_InjectedStart_IT(&hadc1);
 }
 
-/* ========================= 根据你的 INA240 源文件计算电流 ========================= */
+/* ========================= 20kHz 测试任务 ========================= */
+
+static void App_Tim6_Test_RunOneCycle(void)
+{
+    /*
+     * 这个函数模拟以后 FOC_Run_one_cycle() 的调度位置。
+     *
+     * 这里不要：
+     *   1. 发串口
+     *   2. HAL_Delay()
+     *   3. printf()
+     *   4. 大量 SPI 读写
+     */
+
+    foc_run_count++;
+
+    /*
+     * 当前先只做电流换算。
+     * 计算量小，适合验证 20kHz 调度。
+     */
+    App_Current_Update();
+
+    /*
+     * 如果你不用示波器看 10kHz 方波，不建议打开 LED 翻转。
+     * 20kHz 下频繁操作 GPIO 会增加开销。
+     */
+    /*
+    HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);
+    */
+}
+
+/* ========================= 电流换算 ========================= */
 
 static void App_Current_Update(void)
 {
-    /*
-     * ADC 原始值转电压。
-     */
     adc_va = ((float)AD_JCon_Data[0]) * APP_ADC_REF_VOLTAGE / APP_ADC_MAX_VALUE;
     adc_vb = ((float)AD_JCon_Data[1]) * APP_ADC_REF_VOLTAGE / APP_ADC_MAX_VALUE;
 
-    /*
-     * 电流计算公式：
-     *
-     * current = (ADC电压 - 零漂电压) * Gain
-     *
-     * Gain_A / Gain_B 在 INA240_Init() 里已经计算好。
-     */
     current_a = (adc_va - offset_ia) * Gain_A;
     current_b = (adc_vb - offset_ib) * Gain_B;
     current_c = -(current_a + current_b);
 }
+

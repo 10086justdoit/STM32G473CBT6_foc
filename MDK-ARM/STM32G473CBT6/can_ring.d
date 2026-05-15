@@ -1,7 +1,7 @@
 stm32g473cbt6\can_ring.o: ..\User\can_ring.c
 stm32g473cbt6\can_ring.o: ..\User\can_ring.h
 stm32g473cbt6\can_ring.o: D:\keil\road\ARM\Version5.06\Bin\..\include\stdint.h
-stm32g473cbt6\can_ring.o: ..\BSP\MyCAN.h
+stm32g473cbt6\can_ring.o: ../BSP/MyCAN.h
 stm32g473cbt6\can_ring.o: ../Core/Inc/main.h
 stm32g473cbt6\can_ring.o: ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal.h
 stm32g473cbt6\can_ring.o: ../Core/Inc/stm32g4xx_hal_conf.h

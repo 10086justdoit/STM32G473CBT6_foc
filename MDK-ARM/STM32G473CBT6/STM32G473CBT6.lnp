@@ -3,6 +3,7 @@
 "stm32g473cbt6\main.o"
 "stm32g473cbt6\gpio.o"
 "stm32g473cbt6\adc.o"
+"stm32g473cbt6\dma.o"
 "stm32g473cbt6\fdcan.o"
 "stm32g473cbt6\spi.o"
 "stm32g473cbt6\tim.o"
