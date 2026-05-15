@@ -1,2 +1,18 @@
-Load "STM32G473CBT6\\STM32G473CBT6.axf" 
-Erase Done.Programming Done.Verify OK.Flash Load finished at 17:15:53
+*** Using Compiler 'V5.06 update 7 (build 960)', folder: 'D:\keil\road\ARM\Version5.06\Bin'
+Build target 'STM32G473CBT6'
+compiling app_main.c...
+..\User\app_main.c(362): warning:  #223-D: function "Vofa_JustFloat_DMA" declared implicitly
+      Vofa_JustFloat_DMA(vofa_data, 6);
+..\User\app_main.c(124): warning:  #550-D: variable "last_vofa_tick"  was set but never used
+  static uint32_t last_vofa_tick = 0;
+..\User\app_main.c(125): warning:  #550-D: variable "app_start_tick"  was set but never used
+  static uint32_t app_start_tick = 0;
+..\User\app_main.c: 3 warnings, 0 errors
+linking...
+STM32G473CBT6\STM32G473CBT6.axf: Error: L6218E: Undefined symbol Vofa_JustFloat_DMA (referred from app_main.o).
+Not enough information to list image symbols.
+Not enough information to list load addresses in the image map.
+Finished: 2 information, 0 warning and 1 error messages.
+"STM32G473CBT6\STM32G473CBT6.axf" - 1 Error(s), 3 Warning(s).
+Target not created.
+Build Time Elapsed:  00:00:03

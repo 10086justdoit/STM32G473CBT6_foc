@@ -58,3 +58,5 @@ stm32g473cbt6\app_main.o: D:\keil\road\ARM\Version5.06\Bin\..\include\limits.h
 stm32g473cbt6\app_main.o: ../DSP/Include/arm_const_structs.h
 stm32g473cbt6\app_main.o: ../DSP/Include/arm_common_tables.h
 stm32g473cbt6\app_main.o: ../BSP/INA240.h
+stm32g473cbt6\app_main.o: ../BSP/LowPassFilter.h
+stm32g473cbt6\app_main.o: ../BSP/PID.h

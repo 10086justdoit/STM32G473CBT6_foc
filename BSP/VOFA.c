@@ -154,6 +154,87 @@ uint8_t Vofa_FireWater_DMA(const char *format, ...)
 }
 
 /*
+ * JustFloat DMA 非阻塞发送
+ *
+ * VOFA 设置：
+ *   数据引擎选择 JustFloat
+ *
+ * 数据格式：
+ *   float1 float2 float3 ... + 帧尾 00 00 80 7F
+ *
+ * 返回值：
+ *   1：成功启动 DMA 发送
+ *   0：当前 DMA 忙，或者参数错误，本帧丢弃
+ */
+uint8_t Vofa_JustFloat_DMA(float *_data, uint8_t _num)
+{
+    uint32_t data_len;
+    uint8_t temp_end[4] = {0, 0, 0x80, 0x7F};
+
+    /*
+     * 参数保护
+     */
+    if (_data == NULL)
+    {
+        return 0;
+    }
+
+    if (_num == 0)
+    {
+        return 0;
+    }
+
+    /*
+     * vofa_dma_tx_buffer 是 128 字节。
+     *
+     * 每个 float 4 字节，最后还要加 4 字节帧尾。
+     * 所以最大 float 数量：
+     *   (128 - 4) / 4 = 31
+     */
+    if (_num > 31)
+    {
+        _num = 31;
+    }
+
+    /*
+     * 如果上一帧还没有发完，直接丢弃当前帧。
+     * 调试数据允许丢帧，不能阻塞 FOC。
+     */
+    if (vofa_dma_busy)
+    {
+        return 0;
+    }
+
+    data_len = (uint32_t)_num * sizeof(float);
+
+    /*
+     * 拷贝 float 数据。
+     */
+    memcpy(vofa_dma_tx_buffer,
+           (uint8_t *)_data,
+           data_len);
+
+    /*
+     * 添加 JustFloat 帧尾。
+     */
+    memcpy(&vofa_dma_tx_buffer[data_len],
+           temp_end,
+           4);
+
+    vofa_dma_busy = 1;
+
+    if (HAL_UART_Transmit_DMA(&huart1,
+                              vofa_dma_tx_buffer,
+                              data_len + 4) != HAL_OK)
+    {
+        vofa_dma_busy = 0;
+        return 0;
+    }
+
+    return 1;
+}
+
+/*
  * UART DMA 发送完成回调入口。
  *
  * 这个函数不要直接被 HAL 调用。
