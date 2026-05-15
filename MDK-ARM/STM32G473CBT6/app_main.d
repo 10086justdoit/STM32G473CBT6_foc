@@ -49,3 +49,10 @@ stm32g473cbt6\app_main.o: ..\BSP\VOFA.h
 stm32g473cbt6\app_main.o: D:\keil\road\ARM\Version5.06\Bin\..\include\stdio.h
 stm32g473cbt6\app_main.o: D:\keil\road\ARM\Version5.06\Bin\..\include\string.h
 stm32g473cbt6\app_main.o: D:\keil\road\ARM\Version5.06\Bin\..\include\stdarg.h
+stm32g473cbt6\app_main.o: ..\BSP\FOC.h
+stm32g473cbt6\app_main.o: ..\DSP\Include\arm_math.h
+stm32g473cbt6\app_main.o: D:\keil\road\ARM\Version5.06\Bin\..\include\math.h
+stm32g473cbt6\app_main.o: D:\keil\road\ARM\Version5.06\Bin\..\include\float.h
+stm32g473cbt6\app_main.o: D:\keil\road\ARM\Version5.06\Bin\..\include\limits.h
+stm32g473cbt6\app_main.o: ..\DSP\Include\arm_const_structs.h
+stm32g473cbt6\app_main.o: ..\DSP\Include\arm_common_tables.h

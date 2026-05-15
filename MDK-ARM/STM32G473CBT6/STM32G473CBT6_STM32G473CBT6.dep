@@ -1593,7 +1593,7 @@ I (../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_uart_ex.h)(0x69CDF410)
 I (D:\keil\road\ARM\Version5.06\include\stdio.h)(0x5E8E3CC2)
 I (D:\keil\road\ARM\Version5.06\include\string.h)(0x5E8E3CC2)
 I (D:\keil\road\ARM\Version5.06\include\stdarg.h)(0x5E8E3CC2)
-F (..\User\app_main.c)(0x6A06C3E4)(--c99 -c --cpu Cortex-M4.fp.sp -g -O3 --apcs=interwork --split_sections -I ../Core/Inc -I ../Drivers/STM32G4xx_HAL_Driver/Inc -I ../Drivers/STM32G4xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32G4xx/Include -I ../Drivers/CMSIS/Include -I ..\BSP -I ..\DSP\Include -I ..\User-I.\RTE\_STM32G473CBT6-ID:\keil\road\ARM\CMSIS\6.3.0\CMSIS\Core\Include-D__UVISION_VERSION="542" -DSTM32G473xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32G473xx-o stm32g473cbt6\app_main.o --omf_browse stm32g473cbt6\app_main.crf --depend stm32g473cbt6\app_main.d)
+F (..\User\app_main.c)(0x6A06C647)(--c99 -c --cpu Cortex-M4.fp.sp -g -O3 --apcs=interwork --split_sections -I ../Core/Inc -I ../Drivers/STM32G4xx_HAL_Driver/Inc -I ../Drivers/STM32G4xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32G4xx/Include -I ../Drivers/CMSIS/Include -I ..\BSP -I ..\DSP\Include -I ..\User-I.\RTE\_STM32G473CBT6-ID:\keil\road\ARM\CMSIS\6.3.0\CMSIS\Core\Include-D__UVISION_VERSION="542" -DSTM32G473xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32G473xx-o stm32g473cbt6\app_main.o --omf_browse stm32g473cbt6\app_main.crf --depend stm32g473cbt6\app_main.d)
 I (..\User\app_main.h)(0x6A05A398)
 I (../Core/Inc/main.h)(0x6A05BC79)
 I (../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal.h)(0x69CDF410)
@@ -1643,6 +1643,13 @@ I (..\BSP\VOFA.h)(0x676237D1)
 I (D:\keil\road\ARM\Version5.06\include\stdio.h)(0x5E8E3CC2)
 I (D:\keil\road\ARM\Version5.06\include\string.h)(0x5E8E3CC2)
 I (D:\keil\road\ARM\Version5.06\include\stdarg.h)(0x5E8E3CC2)
+I (..\BSP\FOC.h)(0x6A05D026)
+I (..\DSP\Include\arm_math.h)(0x676514FA)
+I (D:\keil\road\ARM\Version5.06\include\math.h)(0x5E8E3CC2)
+I (D:\keil\road\ARM\Version5.06\include\float.h)(0x5E8E3CC2)
+I (D:\keil\road\ARM\Version5.06\include\limits.h)(0x5E8E3CC2)
+I (..\DSP\Include\arm_const_structs.h)(0x6721FEBC)
+I (..\DSP\Include\arm_common_tables.h)(0x6721FEBC)
 F (..\User\callbacks.c)(0x6A069E9C)(--c99 -c --cpu Cortex-M4.fp.sp -g -O3 --apcs=interwork --split_sections -I ../Core/Inc -I ../Drivers/STM32G4xx_HAL_Driver/Inc -I ../Drivers/STM32G4xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32G4xx/Include -I ../Drivers/CMSIS/Include -I ..\BSP -I ..\DSP\Include -I ..\User-I.\RTE\_STM32G473CBT6-ID:\keil\road\ARM\CMSIS\6.3.0\CMSIS\Core\Include-D__UVISION_VERSION="542" -DSTM32G473xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32G473xx-o stm32g473cbt6\callbacks.o --omf_browse stm32g473cbt6\callbacks.crf --depend stm32g473cbt6\callbacks.d)
 F (..\User\can_ring.c)(0x6A05A407)(--c99 -c --cpu Cortex-M4.fp.sp -g -O3 --apcs=interwork --split_sections -I ../Core/Inc -I ../Drivers/STM32G4xx_HAL_Driver/Inc -I ../Drivers/STM32G4xx_HAL_Driver/Inc/Legacy -I ../Drivers/CMSIS/Device/ST/STM32G4xx/Include -I ../Drivers/CMSIS/Include -I ..\BSP -I ..\DSP\Include -I ..\User-I.\RTE\_STM32G473CBT6-ID:\keil\road\ARM\CMSIS\6.3.0\CMSIS\Core\Include-D__UVISION_VERSION="542" -DSTM32G473xx -D_RTE_ -DUSE_HAL_DRIVER -DSTM32G473xx-o stm32g473cbt6\can_ring.o --omf_browse stm32g473cbt6\can_ring.crf --depend stm32g473cbt6\can_ring.d)
 I (..\User\can_ring.h)(0x6A05A400)
