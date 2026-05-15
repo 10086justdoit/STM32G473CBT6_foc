@@ -1,0 +1,1 @@
+stm32g473cbt6\startup_stm32g473xx.o: startup_stm32g473xx.s
