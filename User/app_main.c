@@ -29,41 +29,45 @@ extern volatile uint32_t g_foc_lost_count;
 #define APP_ADC_MAX_VALUE            4096.0f
 
 /*
- * 电流环 20kHz。
- * 速度环 2kHz。
- *
- * 20kHz / 10 = 2kHz
+ * 控制环分频：
+ * 电流环：20kHz
+ * 速度环：20kHz / 10 = 2kHz
+ * 位置环：20kHz / 40 = 500Hz
  */
 #define APP_SPEED_LOOP_DIV           10U
+#define APP_POSITION_LOOP_DIV        40U
 
 /*
  * VOFA 输出周期。
- *
- * 用 JustFloat DMA，可以 5ms 或 10ms。
- * 如果波形太快看不清，改成 10U 或 20U。
+ * 位置环调试建议 10ms。
  */
-#define APP_VOFA_PERIOD_MS           5U
+#define APP_VOFA_PERIOD_MS           10U
 
 /*
- * 自动速度阶跃。
+ * 位置自动阶跃测试。
  *
- * 0：关闭，推荐 Debug 手动改 g_vel_ref_cmd
- * 1：自动做速度阶跃
+ * 0：关闭，推荐 Debug 手动改 g_angle_ref_cmd
+ * 1：自动做位置阶跃
  */
-#define APP_AUTO_SPEED_STEP_ENABLE   0U
+#define APP_AUTO_POSITION_STEP_ENABLE    0U
+#define APP_POSITION_STEP_HOLD_MS        3000U
+#define APP_POSITION_STEP_VALUE          0.3f
 
-#define APP_SPEED_STEP_HOLD_MS       3000U
-#define APP_SPEED_STEP_VALUE         0.05f
-
-/* ========================= Debug 可修改变量 ========================= */
+/* ========================= Debug 可修改目标变量 ========================= */
 
 /*
- * 速度目标。
+ * 位置目标，单位：机械角度 rad。
  *
- * 当前 Get_Velocity2() 按你的原代码习惯，返回接近 rps。
+ * 启动成功后，程序会自动把 g_angle_ref_cmd 设置为当前机械角度。
+ * 这样进入位置环后不会突然转动。
+ */
+volatile float g_angle_ref_cmd = 0.0f;
+
+/*
+ * 手动速度目标。
  *
- * g_vel_ref_cmd = 0.05  大约 3 rpm
- * g_vel_ref_cmd = 0.10  大约 6 rpm
+ * 当 g_position_loop_enable = 0 且 g_speed_loop_enable = 1 时：
+ *   vel_ref = g_vel_ref_cmd
  */
 volatile float g_vel_ref_cmd = 0.0f;
 
@@ -71,32 +75,33 @@ volatile float g_vel_ref_cmd = 0.0f;
  * 手动电流目标。
  *
  * 当 g_speed_loop_enable = 0 时：
- *   app_iq_ref = g_iq_ref_cmd
- *
- * 当 g_speed_loop_enable = 1 时：
- *   app_iq_ref = 速度环输出
+ *   iq_ref = g_iq_ref_cmd
  */
 volatile float g_id_ref_cmd = 0.0f;
 volatile float g_iq_ref_cmd = 0.0f;
 
 /*
- * 速度环使能。
+ * 环路使能。
  *
- * 1：速度环控制 iq_ref
- * 0：关闭速度环，回到手动电流环模式
+ * 默认：
+ *   位置环 -> 速度环 -> 电流环
+ *
+ * 如果想退回速度环调试：
+ *   g_position_loop_enable = 0
+ *   g_speed_loop_enable = 1
+ *
+ * 如果想退回电流环调试：
+ *   g_position_loop_enable = 0
+ *   g_speed_loop_enable = 0
  */
+volatile uint8_t g_position_loop_enable = 1;
 volatile uint8_t g_speed_loop_enable = 1;
-
-/*
- * 电流环使能。
- * alignSensor() 成功后自动置 1。
- */
 volatile uint8_t g_current_loop_enable = 0;
 
 /*
  * PWM 输出使能。
  *
- * 异常时 Debug 里立刻改成 0，可以强制停止 SVPWM 输出。
+ * 异常时 Debug 里立刻改成 0。
  */
 volatile uint8_t g_pwm_output_enable = 1;
 
@@ -104,34 +109,46 @@ volatile uint8_t g_pwm_output_enable = 1;
 
 /*
  * 电流环 PI。
- * 你现在已经验证 1.0 / 300 可以稳定跟随 0.05A。
+ * 使用之前上传文档里的参数。
  */
 volatile float g_id_kp = 4.1f;
 volatile float g_id_ki = 2300.0f;
 volatile float g_id_kd = 0.0f;
-volatile float g_id_limit = 6.0f;
+volatile float g_id_limit = 6.7f;
 
 volatile float g_iq_kp = 4.1f;
 volatile float g_iq_ki = 2300.0f;
 volatile float g_iq_kd = 0.0f;
-volatile float g_iq_limit = 6.0f;
+volatile float g_iq_limit = 6.7f;
 
 /*
  * 速度环 PI。
+ * 使用之前上传文档里的参数。
  *
- * g_speed_limit 是速度环输出限幅，也就是最大 iq_ref。
- * 第一次速度环测试建议 0.10A，不要直接上 0.6A。
+ * g_speed_limit = 0.6f 表示：
+ *   速度环最大输出 iq_ref = ±0.6A
  */
 volatile float g_speed_kp = 0.25f;
 volatile float g_speed_ki = 15.0f;
 volatile float g_speed_kd = 0.0f;
-volatile float g_speed_limit = 0.60f;  
+volatile float g_speed_limit = 0.6f;
 
 /*
- * 修改 PID 后，把 g_pid_apply_cmd 改成 1。
- * 程序会重新调用 Set_PID_xxx()，然后自动清 0。
+ * 位置环 PID。
+ *
+ * 这里先用保守限幅。
+ * 如果想完全使用之前文档里的位置环限幅，可以把 g_angle_limit 改成 5.0f。
  */
-volatile uint8_t g_pid_apply_cmd = 1;
+volatile float g_angle_kp = 1.0f;
+volatile float g_angle_ki = 0.0f;
+volatile float g_angle_kd = 0.0f;
+volatile float g_angle_limit = 1.0f;
+
+/*
+ * 修改 PID 后，在 Debug 里把它置 1。
+ * 程序会重新 Set_PID_xxx()，然后自动清 0。
+ */
+volatile uint8_t g_pid_apply_cmd = 0;
 
 /* ========================= 观测变量 ========================= */
 
@@ -140,9 +157,15 @@ static float app_adc_vb = 0.0f;
 
 static float app_angle_mech = 0.0f;
 static float app_angle_el = 0.0f;
+static float app_angle_ref = 0.0f;
+static float app_angle_error = 0.0f;
 
 static float app_cos_theta = 0.0f;
 static float app_sin_theta = 0.0f;
+
+static float app_vel_ref = 0.0f;
+static float app_vel_meas = 0.0f;
+static float app_vel_error = 0.0f;
 
 static float app_id_ref = 0.0f;
 static float app_iq_ref = 0.0f;
@@ -153,11 +176,8 @@ static float app_iq_error = 0.0f;
 static float app_vd = 0.0f;
 static float app_vq = 0.0f;
 
-static float app_vel_ref = 0.0f;
-static float app_vel_meas = 0.0f;
-static float app_vel_error = 0.0f;
-
 static uint16_t app_speed_loop_cnt = 0;
+static uint16_t app_position_loop_cnt = 0;
 
 static uint32_t last_vofa_tick = 0;
 
@@ -165,16 +185,19 @@ static uint32_t last_vofa_tick = 0;
 
 static void App_ADC_Start(void);
 static void App_Control_RunOneCycle(void);
+
 static void App_Current_Update(void);
 static void App_Clarke_Park_Update(void);
+static void App_PositionLoop_Update(void);
 static void App_SpeedLoop_Update(void);
 static void App_Current_PID_Update(void);
+
 static void App_Apply_PID_From_Debug(void);
 static void App_Stop_Output(void);
 static void App_PrintText(const char *text);
 
-#if APP_AUTO_SPEED_STEP_ENABLE
-static void App_SpeedStep_Test(void);
+#if APP_AUTO_POSITION_STEP_ENABLE
+static void App_PositionStep_Test(void);
 #endif
 
 /* ========================= App_Init ========================= */
@@ -186,15 +209,19 @@ void App_Init(void)
 #endif
 
     g_current_loop_enable = 0;
-    g_pwm_output_enable = 1;
     g_speed_loop_enable = 1;
+    g_position_loop_enable = 1;
+    g_pwm_output_enable = 1;
 
     g_id_ref_cmd = 0.0f;
     g_iq_ref_cmd = 0.0f;
     g_vel_ref_cmd = 0.0f;
+    g_angle_ref_cmd = 0.0f;
 
     App_PrintText("\r\n========================================\r\n");
-    App_PrintText("[APP] FOC speed-loop test start\r\n");
+    App_PrintText("[APP] FOC position-loop test start\r\n");
+    App_PrintText("[APP] Current-loop PID: Kp=4.1, Ki=2300, Limit=6.7\r\n");
+    App_PrintText("[APP] Speed-loop PID: Kp=0.25, Ki=15, Limit=0.6\r\n");
     App_PrintText("[APP] Init AS5048A...\r\n");
 
     AS5048A_Init();
@@ -208,24 +235,34 @@ void App_Init(void)
 
     App_PrintText("[APP] INA240 zero drift calibration...\r\n");
 
+    /*
+     * INA240_Init() 会读取 AD_JCon_Data[] 做零漂。
+     * 所以前面必须先启动 ADC 注入组。
+     */
     INA240_Init();
 
 #ifdef DRV_EN_GPIO_Port
     /*
      * INA240_Init() 结尾会打开驱动。
-     * 当前还没准备好输出，所以这里先关掉。
+     * 当前还没准备好输出，所以这里先关闭。
      */
     HAL_GPIO_WritePin(DRV_EN_GPIO_Port, DRV_EN_Pin, GPIO_PIN_RESET);
 #endif
 
-    App_PrintText("[APP] Set current-loop and speed-loop PID...\r\n");
+    App_PrintText("[APP] Set current/speed/position PID...\r\n");
 
     Set_PID_Id(g_id_kp, g_id_ki, g_id_kd, g_id_limit);
     Set_PID_Iq(g_iq_kp, g_iq_ki, g_iq_kd, g_iq_limit);
     Set_PID_vel(g_speed_kp, g_speed_ki, g_speed_kd, g_speed_limit);
+    Set_PID_angle(g_angle_kp, g_angle_ki, g_angle_kd, g_angle_limit);
 
     App_PrintText("[APP] Start TIM1 PWM and driver...\r\n");
 
+    /*
+     * BLDC_Init() 内部会：
+     *   1. 使能驱动
+     *   2. 启动 TIM1 CH1/CH2/CH3 三相 PWM
+     */
     BLDC_Init();
 
     SetSVPWM(0.0f, 0.0f, 0.0f);
@@ -237,8 +274,17 @@ void App_Init(void)
     {
         g_current_loop_enable = 1;
 
+        /*
+         * 位置环启动时，先把目标位置设置成当前位置。
+         * 这样进入位置环后不会突然跳动。
+         */
+        app_angle_mech = Get_Angle(2);
+        g_angle_ref_cmd = app_angle_mech;
+        app_angle_ref = g_angle_ref_cmd;
+
         App_PrintText("[OK] alignSensor success\r\n");
-        App_PrintText("[OK] Ready to enter current loop + speed loop\r\n");
+        App_PrintText("[OK] Hold current position as angle_ref\r\n");
+        App_PrintText("[OK] Ready to enter position loop\r\n");
     }
     else
     {
@@ -251,6 +297,7 @@ void App_Init(void)
 
     app_id_ref = 0.0f;
     app_iq_ref = 0.0f;
+
     app_vel_ref = 0.0f;
     app_vel_meas = 0.0f;
 
@@ -258,6 +305,7 @@ void App_Init(void)
     app_vq = 0.0f;
 
     app_speed_loop_cnt = 0;
+    app_position_loop_cnt = 0;
 
     g_foc_flag = 0;
     g_foc_lost_count = 0;
@@ -279,14 +327,14 @@ void App_Start(void)
         HAL_TIM_Base_Start_IT(&htim6);
 
         App_PrintText("[OK] TIM6 20kHz scheduler started\r\n");
-        App_PrintText("[OK] Speed loop enabled\r\n");
-        App_PrintText("[DEBUG] Modify g_vel_ref_cmd to test speed loop\r\n");
-        App_PrintText("[DEBUG] First try: g_vel_ref_cmd = 0.02 or 0.05\r\n");
+        App_PrintText("[OK] Position loop enabled\r\n");
+        App_PrintText("[DEBUG] Modify g_angle_ref_cmd to test position loop\r\n");
+        App_PrintText("[DEBUG] Example: g_angle_ref_cmd = current + 0.1\r\n");
         App_PrintText("[DEBUG] Emergency stop: g_pwm_output_enable = 0\r\n");
     }
     else
     {
-        App_PrintText("[ERROR] Speed loop not started because alignSensor failed\r\n");
+        App_PrintText("[ERROR] Position loop not started because alignSensor failed\r\n");
     }
 }
 
@@ -296,8 +344,8 @@ void App_Loop(void)
 {
     uint8_t run_task = 0;
 
-#if APP_AUTO_SPEED_STEP_ENABLE
-    App_SpeedStep_Test();
+#if APP_AUTO_POSITION_STEP_ENABLE
+    App_PositionStep_Test();
 #endif
 
     if (g_pid_apply_cmd)
@@ -324,12 +372,12 @@ void App_Loop(void)
     /*
      * VOFA 输出 6 通道，JustFloat：
      *
-     * CH1: vel_ref
-     * CH2: vel_meas
-     * CH3: iq_ref
-     * CH4: i_q
-     * CH5: vd
-     * CH6: vq
+     * CH1: angle_ref
+     * CH2: angle_meas
+     * CH3: vel_ref
+     * CH4: vel_meas
+     * CH5: iq_ref
+     * CH6: i_q
      */
     if (HAL_GetTick() - last_vofa_tick >= APP_VOFA_PERIOD_MS)
     {
@@ -337,12 +385,12 @@ void App_Loop(void)
 
         last_vofa_tick = HAL_GetTick();
 
-        vofa_data[0] = app_vel_ref;
-        vofa_data[1] = app_vel_meas;
-        vofa_data[2] = app_iq_ref;
-        vofa_data[3] = i_q;
-        vofa_data[4] = app_vd;
-        vofa_data[5] = app_vq;
+        vofa_data[0] = app_angle_ref;
+        vofa_data[1] = app_angle_mech;
+        vofa_data[2] = app_vel_ref;
+        vofa_data[3] = app_vel_meas;
+        vofa_data[4] = app_iq_ref;
+        vofa_data[5] = i_q;
 
         Vofa_JustFloat_DMA(vofa_data, 6);
     }
@@ -352,6 +400,10 @@ void App_Loop(void)
 
 static void App_ADC_Start(void)
 {
+    /*
+     * TIM1_CH4 作为 ADC 注入组触发点。
+     * CH4 不需要外部引脚输出。
+     */
     __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_4, 2125);
     HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_4);
 
@@ -387,7 +439,18 @@ static void App_Control_RunOneCycle(void)
     App_Clarke_Park_Update();
 
     /*
-     * Step 5：速度环，2kHz
+     * Step 5：位置环，500Hz
+     */
+    app_position_loop_cnt++;
+
+    if (app_position_loop_cnt >= APP_POSITION_LOOP_DIV)
+    {
+        app_position_loop_cnt = 0;
+        App_PositionLoop_Update();
+    }
+
+    /*
+     * Step 6：速度环，2kHz
      */
     app_speed_loop_cnt++;
 
@@ -398,12 +461,12 @@ static void App_Control_RunOneCycle(void)
     }
 
     /*
-     * Step 6：电流环，20kHz
+     * Step 7：电流环，20kHz
      */
     App_Current_PID_Update();
 
     /*
-     * Step 7：SVPWM
+     * Step 8：SVPWM
      */
     if (g_pwm_output_enable)
     {
@@ -447,21 +510,43 @@ static void App_Clarke_Park_Update(void)
     i_q = LPF_Current_q(i_q);
 }
 
+/* ========================= 位置环：500Hz ========================= */
+
+static void App_PositionLoop_Update(void)
+{
+    if (g_position_loop_enable)
+    {
+        app_angle_ref = g_angle_ref_cmd;
+
+        /*
+         * 位置误差，单位 rad。
+         * 这里使用连续机械角度，所以可以跨多圈控制。
+         */
+        app_angle_error = app_angle_ref - app_angle_mech;
+
+        /*
+         * 位置环输出速度目标 vel_ref。
+         */
+        app_vel_ref = PID_Control_angle(app_angle_error);
+    }
+    else
+    {
+        /*
+         * 位置环关闭时，速度目标由 Debug 直接给。
+         */
+        app_angle_ref = app_angle_mech;
+        app_angle_error = 0.0f;
+
+        app_vel_ref = g_vel_ref_cmd;
+    }
+}
+
 /* ========================= 速度环：2kHz ========================= */
 
 static void App_SpeedLoop_Update(void)
 {
-    /*
-     * g_speed_loop_enable = 1：
-     *   速度环输出 iq_ref。
-     *
-     * g_speed_loop_enable = 0：
-     *   手动电流环，iq_ref = g_iq_ref_cmd。
-     */
     if (g_speed_loop_enable)
     {
-        app_vel_ref = g_vel_ref_cmd;
-
         /*
          * Get_Velocity2() 当前按你的工程习惯返回 rps。
          */
@@ -471,13 +556,12 @@ static void App_SpeedLoop_Update(void)
         app_vel_error = app_vel_ref - app_vel_meas;
 
         /*
-         * 速度环输出就是 q 轴电流目标。
+         * 速度环输出 q 轴电流目标 iq_ref。
          */
         app_iq_ref = PID_Control_vel(app_vel_error);
     }
     else
     {
-        app_vel_ref = 0.0f;
         app_vel_meas = 0.0f;
         app_vel_error = 0.0f;
 
@@ -517,11 +601,17 @@ static void App_Apply_PID_From_Debug(void)
         g_speed_limit = 0.01f;
     }
 
+    if (g_angle_limit < 0.01f)
+    {
+        g_angle_limit = 0.01f;
+    }
+
     Set_PID_Id(g_id_kp, g_id_ki, g_id_kd, g_id_limit);
     Set_PID_Iq(g_iq_kp, g_iq_ki, g_iq_kd, g_iq_limit);
     Set_PID_vel(g_speed_kp, g_speed_ki, g_speed_kd, g_speed_limit);
+    Set_PID_angle(g_angle_kp, g_angle_ki, g_angle_kd, g_angle_limit);
 
-    App_PrintText("[DEBUG] Current-loop and speed-loop PID updated\r\n");
+    App_PrintText("[DEBUG] Current/speed/position PID updated\r\n");
 }
 
 /* ========================= 停止输出 ========================= */
@@ -545,41 +635,48 @@ static void App_PrintText(const char *text)
                       100);
 }
 
-#if APP_AUTO_SPEED_STEP_ENABLE
-static void App_SpeedStep_Test(void)
+#if APP_AUTO_POSITION_STEP_ENABLE
+static void App_PositionStep_Test(void)
 {
     uint32_t t;
     uint32_t phase;
+    static float base_angle = 0.0f;
+    static uint8_t base_inited = 0;
 
     if (g_current_loop_enable == 0)
     {
-        g_vel_ref_cmd = 0.0f;
         return;
     }
 
-    t = HAL_GetTick() % (APP_SPEED_STEP_HOLD_MS * 4U);
-    phase = t / APP_SPEED_STEP_HOLD_MS;
+    if (base_inited == 0)
+    {
+        base_angle = app_angle_mech;
+        base_inited = 1;
+    }
+
+    t = HAL_GetTick() % (APP_POSITION_STEP_HOLD_MS * 4U);
+    phase = t / APP_POSITION_STEP_HOLD_MS;
 
     switch (phase)
     {
         case 0:
-            g_vel_ref_cmd = 0.0f;
+            g_angle_ref_cmd = base_angle;
             break;
 
         case 1:
-            g_vel_ref_cmd = APP_SPEED_STEP_VALUE;
+            g_angle_ref_cmd = base_angle + APP_POSITION_STEP_VALUE;
             break;
 
         case 2:
-            g_vel_ref_cmd = 0.0f;
+            g_angle_ref_cmd = base_angle;
             break;
 
         case 3:
-            g_vel_ref_cmd = -APP_SPEED_STEP_VALUE;
+            g_angle_ref_cmd = base_angle - APP_POSITION_STEP_VALUE;
             break;
 
         default:
-            g_vel_ref_cmd = 0.0f;
+            g_angle_ref_cmd = base_angle;
             break;
     }
 }
