@@ -40,6 +40,7 @@ stm32g473cbt6\app_main.o: ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_tim_
 stm32g473cbt6\app_main.o: ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_uart.h
 stm32g473cbt6\app_main.o: ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_uart_ex.h
 stm32g473cbt6\app_main.o: ../Core/Inc/gpio.h
+stm32g473cbt6\app_main.o: ../Core/Inc/adc.h
 stm32g473cbt6\app_main.o: ../Core/Inc/spi.h
 stm32g473cbt6\app_main.o: ../Core/Inc/tim.h
 stm32g473cbt6\app_main.o: ../Core/Inc/usart.h
@@ -56,3 +57,4 @@ stm32g473cbt6\app_main.o: D:\keil\road\ARM\Version5.06\Bin\..\include\float.h
 stm32g473cbt6\app_main.o: D:\keil\road\ARM\Version5.06\Bin\..\include\limits.h
 stm32g473cbt6\app_main.o: ..\DSP\Include\arm_const_structs.h
 stm32g473cbt6\app_main.o: ..\DSP\Include\arm_common_tables.h
+stm32g473cbt6\app_main.o: ..\BSP\INA240.h

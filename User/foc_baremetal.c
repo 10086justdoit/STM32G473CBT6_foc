@@ -13,7 +13,7 @@
  * ADC 注入组采样结果
  * 在 HAL_ADCEx_InjectedConvCpltCallback() 中更新。
  */
-uint16_t AD_JCon_Data[2] = {0, 0};
+//uint16_t AD_JCon_Data[2] = {0, 0};
 
 /*
  * 控制目标与误差
